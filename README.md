@@ -1,187 +1,47 @@
 # Agentic Personal Assistant
 
-A full-stack agentic RAG (Retrieval-Augmented Generation) application that allows users to upload PDF documents and chat with them using an intelligent AI agent.
+A full-stack agentic RAG app: load PDFs into a knowledge base, then chat with them. The agent decides by itself when to search the knowledge base, and it remembers the conversation between questions.
 
-## 🚀 Features
+This repo is a rebuild of the course project with different data and a different stack.
 
-- **PDF Document Ingestion**: Upload and process PDF files into a vector database
-- **Agentic Chat**: Intelligent agent that decides when to search the knowledge base
-- **Conversation Memory**: Maintains context across multiple questions
-- **Modern UI**: ChatGPT-like interface with file upload capabilities
-- **Observability**: Integrated with LangSmith for monitoring and tracing
+## What changed from the original
 
-## 🏗️ Architecture
+| Piece | Original | Here |
+| --- | --- | --- |
+| Chat model | OpenAI GPT-4o | Google Gemini, gemini-3.5-flash-lite |
+| Embeddings | Pinecone llama-text-embed-v2 | Gemini gemini-embedding-001 |
+| Vector store | Pinecone, hosted | one local JSON file, cosine similarity |
 
-### Backend (Node.js/Express)
-- **Server**: Express.js API server with CORS and file upload support
-- **Agent**: LangChain ReAct agent with OpenAI GPT-4o
-- **Vector Database**: Pinecone for document storage and similarity search
-- **Embeddings**: Pinecone-hosted `llama-text-embed-v2` model
-- **Observability**: LangSmith for tracing and monitoring
+The agent itself is unchanged: LangChain createAgent, one tool, a MemorySaver checkpointer.
 
-### Frontend (React/Vite)
-- **UI Framework**: React with Vite for fast development
-- **Styling**: ChatGPT-inspired dark theme interface
-- **File Upload**: Drag-and-drop PDF upload with progress feedback
-- **Chat Interface**: Real-time messaging with typing indicators
+Why: Pinecone was not reachable from our network, and both Pinecone and OpenAI need paid accounts. Gemini has a free tier, and the vector store is a plain file, so the project runs with one free key and no external database.
 
-## 📋 Prerequisites
+## Data
 
-- Node.js (v18 or higher)
-- npm or yarn
-- Pinecone account with index created
-- OpenAI API key
-- LangSmith account (optional, for observability)
+Three published Elsewedy Electric investor reports are in server/data/, split into 222 chunks and stored in server/data/store.json. That file is committed, so no re-ingest is needed to run the project.
 
-## 🛠️ Setup
+## Run it
 
-1. **Clone the repository**
-   ```bash
-   git clone <repository-url>
-   cd agentic-personal-assistant
-   ```
+    npm run install:all
 
-2. **Install dependencies**
-   ```bash
-   npm run install:all
-   ```
+Copy server/.env.example to server/.env and fill both variables with one Google AI Studio key from https://aistudio.google.com/apikey
 
-3. **Environment Configuration**
-   ```bash
-   cp .env.example .env
-   ```
+Then:
 
-   Edit `.env` with your API keys:
-   ```env
-   # LLM
-   OPENAI_API_KEY=your_openai_api_key
-   
-   # Vector DB (Pinecone)
-   PINECONE_API_KEY=your_pinecone_api_key
-   PINECONE_INDEX=your_pinecone_index_name
-   
-   # LangSmith tracing
-   LANGSMITH_TRACING=true
-   LANGSMITH_ENDPOINT=https://api.smith.langchain.com
-   LANGSMITH_API_KEY=langsmith_key
-   LANGSMITH_PROJECT="Project name"
-   ```
+    npm run dev
 
-## 🚀 Running the Application
+Open http://localhost:5173 and ask: What were Elsewedy Electric revenues in FY2025?
 
-### Development Mode
-```bash
-npm run dev
-```
-This starts both the server (port 3001) and client (port 5173) concurrently.
+To re-ingest the PDFs after changing them:
 
-### Individual Services
-```bash
-# Server only
-npm run dev:server
+    cd server
+    node ingest-folder.js --fresh
 
-# Client only  
-npm run dev:client
-```
+## Files
 
-## 📁 Project Structure
-
-```
-agentic-personal-assistant/
-├── server/                 # Backend API server
-│   ├── index.js           # Express server and API routes
-│   ├── agent.js           # Agent logic and memory management
-│   ├── tools.js           # Knowledge base search tool
-│   ├── ingest.js          # PDF ingestion pipeline
-│   └── package.json       # Server dependencies
-├── client/                # Frontend React app
-│   ├── src/
-│   │   ├── App.jsx        # Main application component
-│   │   ├── App.css        # ChatGPT-like styling
-│   │   └── main.jsx       # React entry point
-│   └── package.json       # Client dependencies
-├── .env.example           # Environment variables template
-├── package.json           # Root package with scripts
-└── README.md              # This file
-```
-
-## 🔄 How It Works
-
-### Document Ingestion
-1. User uploads PDF via frontend
-2. Server receives file and extracts text using PDFLoader
-3. Text is split into chunks (1000 chars with 200 overlap)
-4. Chunks are converted to embeddings using Pinecone's model
-5. Embeddings are stored in Pinecone vector database
-
-### Chat Flow
-1. User sends a message
-2. Agent receives message with conversation history
-3. Agent decides whether to search the knowledge base
-4. If needed, searches Pinecone for relevant document chunks
-5. Agent uses retrieved context to generate response
-6. Response is sent back to user and added to conversation history
-
-## 🔧 Key Components
-
-### Agent (`server/agent.js`)
-- ReAct agent using LangChain's `createAgent`
-- MemorySaver for conversation persistence
-- Tool calling for knowledge base search
-
-### Search Tool (`server/tools.js`)
-- Pinecone vector store integration
-- Similarity search with top-k results
-- Lazy initialization for environment variables
-
-### Ingestion Pipeline (`server/ingest.js`)
-- PDF text extraction and chunking
-- Batch processing (96 chunks per API call)
-- Pinecone upsert operations
-
-### Frontend (`client/src/App.jsx`)
-- React state management for chat and upload
-- File upload with progress feedback
-- Real-time chat interface with auto-scroll
-
-## 🐛 Troubleshooting
-
-### Common Issues
-
-1. **Connection Refused Error**
-   - Ensure server is running on port 3001
-   - Check for port conflicts: `lsof -i :3001`
-
-2. **Environment Variables Missing**
-   - Verify `.env` file exists in server directory
-   - Check all required API keys are set
-
-3. **Pinecone API Errors**
-   - Verify Pinecone index exists
-   - Check API key permissions
-   - Ensure embedding model matches ingestion/retrieval
-
-4. **Dependency Installation Errors**
-   - Use `--legacy-peer-deps` flag for peer dependency conflicts
-   - Clear node_modules and reinstall if needed
-
-## 📚 Technologies Used
-
-- **Backend**: Node.js, Express.js, Multer
-- **Frontend**: React, Vite
-- **AI/ML**: LangChain, OpenAI GPT-4o
-- **Vector DB**: Pinecone
-- **Observability**: LangSmith
-- **Development**: Concurrently, ESLint
-
-## 🤝 Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Test thoroughly
-5. Submit a pull request
-
-## 📄 License
-
-This project is licensed under the MIT License.
+- server/agent.js the agent and the chat model
+- server/tools.js the search tool the agent calls
+- server/store.js the local vector store and cosine search
+- server/ingest.js PDF to chunks to vectors
+- server/ingest-folder.js ingest every PDF in server/data
+- client/ the React chat UI
